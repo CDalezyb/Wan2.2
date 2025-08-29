@@ -20,6 +20,8 @@ from wan.distributed.util import init_distributed_group
 from wan.utils.prompt_extend import DashScopePromptExpander, QwenPromptExpander
 from wan.utils.utils import merge_video_audio, save_video, str2bool
 
+import time
+
 EXAMPLE_PROMPT = {
     "t2v-A14B": {
         "prompt":
@@ -439,7 +441,23 @@ def generate(args):
             convert_model_dtype=args.convert_model_dtype,
         )
 
+        with torch.no_grad():
+            # warm up
+            logging.info("Warmup duration ...")
+            _ = wan_i2v.generate(
+                args.prompt,
+                img,
+                max_area=MAX_AREA_CONFIGS[args.size],
+                frame_num=args.frame_num,
+                shift=args.sample_shift,
+                sample_solver=args.sample_solver,
+                sampling_steps=args.sample_steps,
+                guide_scale=args.sample_guide_scale,
+                seed=args.base_seed,
+                offload_model=args.offload_model)
+
         logging.info("Generating video ...")
+        start_time = time.time()
         video = wan_i2v.generate(
             args.prompt,
             img,
@@ -451,6 +469,10 @@ def generate(args):
             guide_scale=args.sample_guide_scale,
             seed=args.base_seed,
             offload_model=args.offload_model)
+        torch.cuda.synchronize()
+        # 记录结束时间
+        inference_time_ms = time.time() - start_time
+        logging.info(f"Inference time: {inference_time_ms:.2f} s")
 
     if rank == 0:
         if args.save_file is None:

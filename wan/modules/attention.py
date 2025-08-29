@@ -12,6 +12,12 @@ try:
     FLASH_ATTN_2_AVAILABLE = True
 except ModuleNotFoundError:
     FLASH_ATTN_2_AVAILABLE = False
+    
+try:
+    import attention_gym
+    ATTENGUM_AVAILABLE = True
+except ModuleNotFoundError:
+    ATTENGUM_AVAILABLE = False
 
 import warnings
 
@@ -144,7 +150,24 @@ def attention(
     deterministic=False,
     dtype=torch.bfloat16,
     fa_version=None,
+    attention_gym=False,
 ):
+    if attention_gym and ATTENGUM_AVAILABLE:
+        return attention_gym.attention(
+            q=q,
+            k=k,
+            v=v,
+            q_lens=q_lens,
+            k_lens=k_lens,
+            dropout_p=dropout_p,
+            softmax_scale=softmax_scale,
+            q_scale=q_scale,
+            causal=causal,
+            window_size=window_size,
+            deterministic=deterministic,
+            dtype=dtype,
+        )
+        
     if FLASH_ATTN_2_AVAILABLE or FLASH_ATTN_3_AVAILABLE:
         return flash_attention(
             q=q,
